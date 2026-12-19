@@ -229,6 +229,29 @@ footer{max-width:1120px;margin:auto;padding:0 32px 40px;font-size:16px}footer a{
 @keyframes up{from{transform:translateY(60%)}}
 @media(prefers-reduced-motion:reduce){dialog[open]{animation:none!important}}
 [hidden]{display:none!important}
+/* ---------- Bedienung am Handy ---------- */
+html{overscroll-behavior:none}html,body{overflow-x:clip}
+html:has(dialog[open]){overflow:hidden}
+#dlg{overscroll-behavior:contain}
+.chips,.ranges,.acts,.small,.news aside .list{overscroll-behavior-x:contain}
+#res .row{content-visibility:auto;contain-intrinsic-size:auto 68px}
+.x{position:sticky;z-index:3;top:12px;float:right;width:36px;height:36px;margin:14px 14px 0 0;border-radius:50%;display:grid;place-items:center;background:var(--card2)}
+.x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#dlg h2:first-child{padding-right:44px}
+.tvw{position:relative}.cover{display:none}
+.top .tt{display:none}
+@media(max-width:860px){
+ nav{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
+ .top{position:sticky;z-index:4;top:0;display:flex;align-items:center;gap:4px;margin:calc(-18px - env(safe-area-inset-top)) -20px 6px;padding:calc(10px + env(safe-area-inset-top)) 12px 6px;background:var(--bg)}
+ .top .back{margin:0;width:46px;height:46px;flex:none}
+ .top .tt{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:650;opacity:0;transition:opacity .15s}
+ .far .top .tt{opacity:1}
+ .detail main>.small{z-index:5;top:calc(12px + env(safe-area-inset-top))!important}
+ .cover{display:flex;align-items:flex-end;justify-content:flex-end;position:absolute;inset:0;width:100%;padding:0 0 26px;touch-action:pan-y}
+ .cover span{font-size:13px;font-weight:600;padding:8px 13px;border-radius:99px;background:var(--card2);color:var(--fg)}
+ .tvw.use .cover{inset:auto 0 0 auto;width:auto}
+ .news #nwf{height:max(340px,calc(100dvh - 310px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+}
 /* ---------- Anmeldung ---------- */
 #gate{display:none}.locked #gate{display:block;max-width:420px;margin:auto;padding:calc(12vh + env(safe-area-inset-top)) 24px calc(40px + env(safe-area-inset-bottom))}
 .locked body>header,.locked #app,.locked footer,.locked .bar{display:none!important}
@@ -723,7 +746,7 @@ const busyTyping=()=>/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagNam
 const LG=new Map();
 const logo=a=>{
  const u=`https://api.elbstream.com/logos/${a.type==='Krypto'?'crypto':'symbol'}/${encodeURIComponent(a.code)}?format=png&size=138`,st=LG.get(u);
- return`<span class="logo${st?' ok':''}" aria-hidden="true"><i>${{BTC:'₿',ETH:'Ξ',LTC:'Ł',DOGE:'Ð'}[a.type==='Krypto'?a.code:'']||esc((a.type==='Krypto'?a.code:a.name).slice(0,1).toUpperCase())}</i>${st===null?'':`<img src="${esc(u)}" alt=""${st?'':' loading="lazy"'}>`}</span>`;
+ return`<span class="logo${st?' ok':''}" aria-hidden="true"><i>${{BTC:'₿',ETH:'Ξ',LTC:'Ł',DOGE:'Ð'}[a.type==='Krypto'?a.code:'']||esc((a.type==='Krypto'?a.code:a.name).slice(0,1).toUpperCase())}</i>${st===null?'':`<img src="${esc(u)}" alt="" decoding="async"${st?'':' loading="lazy"'}>`}</span>`;
 };
 document.addEventListener('load',e=>{const t=e.target;if(t.parentNode?.classList?.contains('logo')){t.parentNode.classList.add('ok');if(!LG.get(t.src)){const k=new Image();k.src=t.src;LG.set(t.src,k)}}},true);
 document.addEventListener('error',e=>{const t=e.target;if(t.parentNode?.classList?.contains('logo')){if(navigator.onLine)LG.set(t.src,null);t.remove()}},true);
@@ -742,11 +765,12 @@ function tvURL(sym){
 }
 const IV=[['','Übersicht'],['1','1m'],['5','5m'],['30','30m'],['60','1h'],['D','1 Tag']];
 const ivRow=()=>`<div class="ranges" role="group" aria-label="Zeiteinheit">${IV.map(([v,n])=>`<button data-iv="${v}" aria-pressed="${v===V.iv}">${n}</button>`).join('')}</div>`;
+const tvWrap=sym=>`<div class="tvw">${tvFrame(sym)}<button class="cover" data-act="cover"><span>Chart bedienen</span></button></div>`;
 const tvFrame=sym=>`<iframe id="tvf" class="${V.iv?'':'ov'}" title="TradingView-Chart ${esc(asset(sym).name)}" src="${esc(tvURL(sym))}"></iframe>`;
 function detailHTML(){
  const y=V.sym,n=asset(y).name,sw=`<div class="small" role="group" aria-label="Chart-Ansicht"><button data-chart="simple" aria-pressed="${V.chart==='simple'}">Schlicht</button><button data-chart="tv" aria-pressed="${V.chart==='tv'}">TradingView</button></div>`;
- if(!isLive(y))return`<h1>${esc(n)}</h1>${tvFrame(y)}${ivRow()}${sw}`;
- return V.chart==='tv'?`<h1 class="title">${esc(n)}</h1><div class="big" id="val">${money(price(y))}</div>${tvFrame(y)}${ivRow()}${sw}`:chartBlock(n)+sw;
+ if(!isLive(y))return`<h1>${esc(n)}</h1>${tvWrap(y)}${ivRow()}${sw}`;
+ return V.chart==='tv'?`<h1 class="title">${esc(n)}</h1><div class="big" id="val">${money(price(y))}</div>${tvWrap(y)}${ivRow()}${sw}`:chartBlock(n)+sw;
 }
 const WHY={nokraken:'Diesen Wert gibt es bei Kraken nicht. Mit einem kostenlosen Twelve-Data-Schlüssel kannst du ihn trotzdem handeln.',nodata:'Für diesen Wert liefert Twelve Data im Gratis-Tarif keinen Kurs.',nokey:'Für diesen Wert fehlt auf diesem Gerät der Twelve-Data-Schlüssel.',key:'Twelve Data lehnt den Schlüssel ab.',limit:'Das Abruflimit von Twelve Data ist erreicht. Versuch es später noch einmal.'};
 async function want(){ // Nutzer hat echtes Interesse: jetzt erst den Kurs laden
@@ -863,7 +887,7 @@ function check(){
  f.querySelector('#o-sum').innerHTML=l(O.kind==='market'?(shut(V.sym)?'Letzter Kurs':O.side==='buy'?'Kaufkurs':'Verkaufskurs'):'Wunschkurs',money(c.p))+(O.unit==='eur'?l('Anzahl',c.qty>0?num(c.qty):'–'):l('Wert',c.sum>0?cash(c.sum):'–'))+(fee()?l('Gebühr',cash(fee())):'')+l(O.side==='buy'?'Gesamt':'Du bekommst',c.qty>0?cash(c.tot):'–')+l(O.side==='buy'?'Verfügbar':'Im Depot',O.side==='buy'?cash(c.av):num(c.have))+(O.kind==='market'&&shut(V.sym)?`<p class="note"><b>Die Börse ist geschlossen.</b> Dein ${O.side==='buy'?'Kauf':'Verkauf'} wird vorgemerkt und nach der Öffnung zum dann gültigen Kurs ausgeführt. Ist die App dann zu, holt sie das beim nächsten Öffnen nach. US-Börsen öffnen Montag bis Freitag, meist um 15:30 Uhr.</p>`:O.kind!=='market'?'<p class="note">Ist die App zu, prüft sie beim nächsten Öffnen den Kursverlauf und holt die Order nach.</p>':'');
  f.querySelector('.err').textContent=O.val||O.lim||!price(V.sym)?c.e:'';const go=f.querySelector('.cta');go.disabled=!c.ok;if(O.kind==='market')go.textContent=(O.side==='buy'?'Kauf':'Verkauf')+(shut(V.sym)?' vormerken':'en');
 }
-const showOrder=focus=>{const h=dlg.open?dlg:$('#aside');h.innerHTML=(dlg.open?'<i class="grip"></i>':'')+orderForm();check();if(focus)h.querySelector(focus)?.focus()};
+const showOrder=focus=>{const h=dlg.open?dlg:$('#aside');h.innerHTML=(dlg.open?DTOP:'')+orderForm();check();if(focus)h.querySelector(focus)?.focus()};
 async function submitOrder(f){
  const btn=f.querySelector('.cta'),sym=V.sym,o={...O};btn.disabled=true;
  if(o.kind==='market'&&Date.now()-(Q[sym]?.t||0)>(sym[0]==='C'?15e3:6e4)){btn.textContent='Kurs wird geprüft …';try{await Promise.race([sym[0]==='C'?loadCrypto():loadStocks([sym]),sleep(8000).then(()=>{throw 0})])}catch{f.querySelector('.err').textContent='Gerade gibt es keinen aktuellen Kurs. Versuch es gleich noch einmal.';btn.textContent='Noch einmal versuchen';btn.disabled=false;return}if(V.sym!==sym)return}
@@ -875,7 +899,8 @@ async function submitOrder(f){
 }
 
 // ---------- Dialoge ----------
-const openDlg=(html,label)=>{dlg.setAttribute('aria-label',label);dlg.innerHTML='<i class="grip"></i>'+html;if(!dlg.open)dlg.showModal()};
+const DTOP='<i class="grip"></i><button type="button" class="x" data-act="close" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+const openDlg=(html,label)=>{dlg.setAttribute('aria-label',label);dlg.innerHTML=DTOP+html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
 const closeRow='<button type="button" class="link" data-act="close">Schließen</button>';
 const planForm=p=>openDlg(`<form class="f" data-f="plan" data-id="${esc(p?.id||'')}" data-s="${esc(p?.sym||V.sym)}"><h2>Sparplan für ${esc(asset(p?.sym||V.sym).name)}</h2><label>Betrag in Euro<input class="in" name="amount" inputmode="decimal" autocomplete="off" value="${p?num(p.amount):'50'}"></label><label>Rhythmus<select class="in" name="every"><option value="month">Jeden Monat</option><option value="week" ${p?.every==='week'?'selected':''}>Jede Woche</option></select></label><label>Nächste Ausführung<input class="in" type="date" name="next" min="${isoDay()}" value="${p?p.next:isoDay()}"></label><p class="note">Ohne Gebühr. War die App zu, holt sie verpasste Käufe zum Schlusskurs des jeweiligen Tages nach.</p><p class="err" role="alert"></p><button class="cta">Sparplan speichern</button>${closeRow}</form>`,'Sparplan');
 const alarmForm=()=>openDlg(`<form class="f" data-f="alarm"><h2>Kursalarm für ${esc(asset(V.sym).name)}</h2><p class="note">Aktueller Kurs: ${money(price(V.sym))}</p><label>Melden bei (€)<input class="in" name="price" inputmode="decimal" autocomplete="off"></label><p class="note">Der Alarm kommt, solange die App offen ist. War sie zu, siehst du ihn beim nächsten Öffnen.</p><p class="err" role="alert"></p><button class="cta">Alarm stellen</button>${closeRow}</form>`,'Kursalarm');
@@ -918,24 +943,45 @@ function render(){
  document.querySelectorAll('nav [data-go]').forEach(b=>b.dataset.go===V.view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  s.innerHTML=V.view!=='detail'?side():isLive(V.sym)?orderForm():teaser();
  if(V.view==='home'){m.innerHTML=chartBlock('Portfolio');loadChart()}
- if(V.view==='detail'){m.innerHTML=`<button class="icon back" data-act="back" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>`+detailHTML()+`<div id="info">${info()}</div>`;$('#main h1').insertAdjacentHTML('afterbegin',logo(asset(V.sym)));check();pts=null;chartNo++;if($('#chart'))loadChart()}
+ if(V.view==='detail'){m.innerHTML=`<div class="top"><button class="icon back" data-act="back" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span class="tt" aria-hidden="true">${esc(asset(V.sym).name)}</span></div>`+detailHTML()+`<div id="info">${info()}</div>`;$('#main h1').insertAdjacentHTML('afterbegin',logo(asset(V.sym)));check();pts=null;chartNo++;if($('#chart'))loadChart()}
  if(V.view==='search')m.innerHTML=`<h1>Suche</h1><div class="search"><svg viewBox="0 0 24 24" height="20"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" aria-label="Name oder Kürzel" placeholder="Name oder Kürzel" autocomplete="off" value="${esc(V.q)}"></div><div class="chips">${[['Alle','Alle'],['Aktie','Aktien'],['ETF','ETFs'],['Krypto','Krypto']].map(([t,n])=>`<button data-type="${t}" aria-pressed="${t===V.type}">${n}</button>`).join('')}</div>${mvBlock()}<section><h2>Alle Werte</h2><div class="list" id="res">${results()}</div></section>`;
  if(V.view==='activity')m.innerHTML=activity();
  if(V.view==='plans')m.innerHTML=plansView();
  if(V.view==='news')m.innerHTML=newsView();
  if(V.view==='stats')statsView();
 }
+// Ändert nur, was wirklich anders ist. So bleiben Bilder, Scrollposition und Antippen ungestört
+function morph(a,b){
+ if(a.isEqualNode(b))return;
+ if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName)return a.replaceWith(b);
+ if(a.nodeType!==1){a.data=b.data;return}
+ for(const{name}of[...a.attributes])if(!b.hasAttribute(name))a.removeAttribute(name);
+ for(const{name,value}of[...b.attributes])if(a.getAttribute(name)!==value)a.setAttribute(name,value);
+ kids(a,b);
+}
+function kids(a,b){const x=[...a.childNodes],y=[...b.childNodes];if(x.length!==y.length)a.replaceChildren(...y);else x.forEach((n,i)=>morph(n,y[i]))}
+function patch(el,html){const t=document.createElement('template');t.innerHTML=html;kids(el,t.content)}
+// Während du scrollst oder den Finger auf dem Bildschirm hast, wartet das Auffrischen
+let moved=0,finger=false,softT;
+addEventListener('scroll',()=>{moved=Date.now();document.body.classList.toggle('far',scrollY>70)},{passive:true});
+addEventListener('touchstart',()=>{finger=true},{passive:true});
+for(const n of['touchend','touchcancel'])addEventListener(n,e=>{finger=e.touches.length>0;moved=Date.now()},{passive:true});
 // Nur auffrischen, was beim Bedienen nicht stört
 function soft(){
+ clearTimeout(softT);if(finger||Date.now()-moved<500){softT=setTimeout(soft,600);return}
  status();const act=document.activeElement;
- if(V.view==='detail'){if(!$('#info').contains(act))$('#info').innerHTML=info();if($('#tvf')&&$('#val'))$('#val').textContent=money(price(V.sym));check()}else if(!$('#aside').contains(act))$('#aside').innerHTML=side();
- if(V.view==='search'&&!$('#res').contains(act)){$('#res').innerHTML=results();}
- if(V.view==='search'&&$('#mvl')&&!$('#mvl').contains(act))$('#mvl').innerHTML=movers();
+ if(V.view==='detail'){if(!$('#info').contains(act))patch($('#info'),info());if($('#tvf')&&$('#val'))$('#val').textContent=money(price(V.sym));check()}else if(!$('#aside').contains(act))patch($('#aside'),side());
+ if(V.view==='search'&&!$('#res').contains(act))patch($('#res'),results());
+ if(V.view==='search'&&$('#mvl')&&!$('#mvl').contains(act))patch($('#mvl'),movers());
  if(pts&&$('#chart')&&!$('#chart').matches(':hover')){const v=V.view==='home'?equity():price(V.sym);if(v>0&&(V.view==='home'||Q[V.sym].open)){pts[pts.length-1]=[Date.now(),v];draw()}}
 }
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');t.hidePopover?.();t.showPopover?.();clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),Math.max(3500,m.length*70))}
-function go(view,sym=null){if(V.view!=='detail')V.prev=V.view;const same=V.view===view;Object.assign(V,{view,sym,want:null,why:'',chart:'tv',range:same?V.range:'1T'});Object.assign(O,{side:'buy',kind:'market',unit:'eur',val:'',lim:'',note:''});if(sym?.[0]==='S'&&src(sym)==='K'&&MK.q[sym]){V.want=sym;if(!fresh(sym)&&Date.now()-MK.q[sym].t<18e4){const{n,vol,...x}=MK.q[sym];Q[sym]=x}}
- render();scrollTo(0,0);if(view==='search'||view==='news')loadMarket().then(soft,()=>{});if(sym?.[0]==='S'&&isLive(sym)&&!fresh(sym))loadStocks([sym]).then(soft,()=>status())}
+let cur=null; // aktueller Eintrag im Verlauf
+const here=()=>({pd:1,n:history.state?.n||0,view:V.view,sym:V.sym,y:scrollY});
+function go(view,sym=null,y=null){const same=V.view===view;
+ if(y===null&&(!same||V.sym!==sym)){const h=here();history.replaceState(h,'');history.pushState({pd:1,n:h.n+1,view,sym,y:0},'');cur=history.state}
+ Object.assign(V,{view,sym,want:null,why:'',chart:'tv',range:same?V.range:'1T'});Object.assign(O,{side:'buy',kind:'market',unit:'eur',val:'',lim:'',note:''});if(sym?.[0]==='S'&&src(sym)==='K'&&MK.q[sym]){V.want=sym;if(!fresh(sym)&&Date.now()-MK.q[sym].t<18e4){const{n,vol,...x}=MK.q[sym];Q[sym]=x}}
+ render();scrollTo(0,y||0);document.body.classList.toggle('far',scrollY>70);if(view==='search'||view==='news')loadMarket().then(soft,()=>{});if(sym?.[0]==='S'&&isLive(sym)&&!fresh(sym))loadStocks([sym]).then(soft,()=>status())}
 
 // ===================== Bedienung =====================
 document.addEventListener('click',async e=>{
@@ -969,7 +1015,9 @@ document.addEventListener('click',async e=>{
   case'delacc':if(confirm('Dein Konto und dein Depot endgültig löschen? Das lässt sich nicht rückgängig machen.')){try{await rest('rpc/delete_account',{});forget();location.reload()}catch(e){$('#msg').textContent=e.message}}break;
   case'adopt':{const o=load('solo-db'),ol=load('solo-local',{});const ep=Math.max(DB.epoch,o.epoch);DB=merge({...DB,epoch:ep},{...o,epoch:ep});if(!L.key&&ol.key)L.key=ol.key;store(KLOC,L);store('pd-gefragt-'+UID,1);localStorage.removeItem('solo-local');save();dlg.close();toast('Depot übernommen');render();tick();break}
   case'noadopt':store('pd-gefragt-'+UID,1);dlg.close();break;
-  case'back':go(V.prev);break;case'close':dlg.close();break;case'settings':settingsForm();break;case'alarm':if(await want())alarmForm();break;case'want':if(await want()){V.chart='simple';render()}break;case'plan':planForm();break;
+  case'back':if(history.state?.n>0)history.back();else go('home');break;
+  case'cover':{const w=b.parentNode,on=w.classList.toggle('use');b.firstChild.textContent=on?'Fertig':'Chart bedienen';break}
+  case'close':dlg.close();break;case'settings':settingsForm();break;case'alarm':if(await want())alarmForm();break;case'want':if(await want()){V.chart='simple';render()}break;case'plan':planForm();break;
   case'mode':V.mode=V.mode==='total'?'day':'total';$('#aside').innerHTML=positions();refocus('[data-act=mode]');break;
   case'unit':{const c=calc();O.unit=O.unit==='eur'?'qty':'eur';O.val=c.qty>0?(O.unit==='eur'?c.sum.toFixed(2):String(c.qty)).replace('.',','):'';showOrder('#o-val');break}
   case'watch':{const y=V.sym,on=!DB.watch[y]?.on;if(on&&!await want())break;keep(y);put('watch',y,{sym:y,on});save();$('#info').innerHTML=info();refocus('[data-act=watch]');break}
@@ -1013,6 +1061,11 @@ document.addEventListener('submit',async e=>{
   render();tick();
  }
 });
+addEventListener('popstate',e=>{
+ if(locked||!e.state?.pd)return;
+ if(dlg.open){dlg.close();const d=e.state.n<cur.n;if(d)return history.pushState(cur,'')} // Zurück schließt zuerst das offene Fenster
+ cur=e.state;go(e.state.view,e.state.sym,e.state.y||0);
+});
 addEventListener('resize',draw);
 dlg.addEventListener('close',()=>{dlg.innerHTML=''});
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!SES)return;if(locked)retry2();else{sync();tick()}});
@@ -1025,6 +1078,7 @@ function start(){
  if(jump){const y='S:'+jump[2];if(['NASDAQ','NYSE','AMEX'].includes(jump[1]))found[y]={ex:jump[1]};V.view='search';loadMarket().catch(()=>{}).then(()=>{if(V.view==='search')go('detail',y)})}
  // Reste der alten Passwort-Version entfernen, darunter der GitHub-Schlüssel
  localStorage.removeItem('pd-zugang');if(load('pd-gefragt-'+UID))localStorage.removeItem('solo-local');
+ history.scrollRestoration='manual';history.replaceState({pd:1,n:0,view:V.view,sym:null,y:0},'');cur=history.state;
  store(KDB,DB);render();
  // Erst abgleichen, dann Orders und Sparpläne ausführen
  sync().finally(()=>{tick();setInterval(tick,1e4);if(!locked)adopt()});
