@@ -232,7 +232,11 @@ footer{max-width:1120px;margin:auto;padding:0 32px 40px;font-size:16px}footer a{
 /* ---------- Bedienung am Handy ---------- */
 html{overscroll-behavior:none}html,body{overflow-x:clip}
 html:has(dialog[open]){overflow:hidden}
-#dlg{overscroll-behavior:contain}
+#dlg{overscroll-behavior:contain;overflow-x:hidden;touch-action:pan-y pinch-zoom}
+#dlg>*{max-width:100%}#dlg .acts,#dlg .small{flex-wrap:wrap;overflow:visible;margin-left:0!important;margin-right:0!important;padding:0!important}
+#dlg .in,#dlg .qty{min-width:0;max-width:100%}#dlg input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
+#dlg .note,#dlg .f a,#msg{overflow-wrap:anywhere}
+.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:0}
 .chips,.ranges,.acts,.small,.news aside .list{overscroll-behavior-x:contain}
 #res .row{content-visibility:auto;contain-intrinsic-size:auto 68px}
 .x{position:sticky;z-index:3;top:12px;float:right;width:36px;height:36px;margin:14px 14px 0 0;border-radius:50%;display:grid;place-items:center;background:var(--card2)}
@@ -911,7 +915,7 @@ const settingsForm=()=>openDlg(`<form class="f" data-f="settings"><h2>Einstellun
  <p class="note">Mit Schlüssel bekommst du echte Börsenkurse. Ohne Schlüssel kommen sie von Kraken, dort gibt es rund 180 Aktien und ETFs. Gespeicherte Werte behalten ihre Quelle.</p><details><summary>Wo bekomme ich den Schlüssel?</summary><ol><li>Auf <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">twelvedata.com</a> kostenlos registrieren (Tarif Basic).</li><li>Den API-Key kopieren und hier einfügen.</li></ol></details>
  <p class="note">Der Schlüssel bleibt auf diesem Gerät.</p><p id="msg" role="status"></p><button class="cta">Speichern</button>
  <hr><h2>Konto</h2><p class="note">${esc(PROF?.name||'')}${PROF?.name?' · ':''}${esc(SES?.user.email)}<br>Dein Depot ist auf allen Geräten gleich, auf denen du angemeldet bist.</p><div class="acts" style="flex-wrap:wrap">${PROF?.role==='admin'?`<button type="button" class="pill" data-act="accounts">Verwaltung${waiting?` (${waiting})`:''}</button>`:''}<button type="button" class="pill" data-act="password">Passwort ändern</button><button type="button" class="pill" data-act="logout">Abmelden</button></div>${PROF?.role==='admin'?'':'<button type="button" class="link down" data-act="delacc">Konto löschen</button>'}
- <hr><h2>Sicherung</h2><div class="acts" style="margin-top:10px"><button type="button" class="pill" data-act="export">Sicherung speichern</button><label class="pill" style="margin:0;color:var(--fg);font-size:14px;cursor:pointer">Sicherung laden<input type="file" id="restore" accept=".json" style="position:absolute;opacity:0;width:1px"></label></div>
+ <hr><h2>Sicherung</h2><div class="acts" style="margin-top:10px"><button type="button" class="pill" data-act="export">Sicherung speichern</button><label class="pill file" style="margin:0;color:var(--fg);font-size:14px;cursor:pointer">Sicherung laden<input type="file" id="restore" accept=".json"></label></div>
  <hr><h2>Neu anfangen</h2><label>Startkapital in Euro<input class="in" name="start" inputmode="decimal" autocomplete="off" value="${num(DB.settings.start)}"></label><div class="head"><button type="button" class="link down" data-act="reset">Depot zurücksetzen</button>${closeRow}</div></form>`,'Einstellungen');
 
 function status(){
@@ -1067,7 +1071,7 @@ addEventListener('popstate',e=>{
  cur=e.state;go(e.state.view,e.state.sym,e.state.y||0);
 });
 addEventListener('resize',draw);
-dlg.addEventListener('close',()=>{dlg.innerHTML=''});
+dlg.addEventListener('close',()=>{if(!dlg.open)dlg.innerHTML=''});
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!SES)return;if(locked)retry2();else{sync();tick()}});
 // Rücksprung aus der TradingView-Liste: ?tvwidgetsymbol=NASDAQ:NVDA
 const jump=/^(?:([A-Z]+):)?([A-Z.]{1,8})$/.exec(new URLSearchParams(location.search).get('tvwidgetsymbol')||'');
