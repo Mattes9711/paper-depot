@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Paper Depot</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: 'unsafe-inline'; img-src 'self' data: https://api.elbstream.com; frame-src https://www.tradingview-widget.com; connect-src https://data-api.binance.vision https://api.kraken.com https://api.twelvedata.com https://api.frankfurter.dev https://xysdjtxlhkoolprxonmp.supabase.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: 'unsafe-inline'; img-src 'self' data: https://api.elbstream.com; frame-src https://www.tradingview-widget.com; connect-src wss://data-stream.binance.vision https://data-api.binance.vision https://api.kraken.com https://api.twelvedata.com https://api.frankfurter.dev https://xysdjtxlhkoolprxonmp.supabase.co">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
@@ -275,6 +275,7 @@ html:has(dialog[open]){overflow:hidden}
 .after{font-size:14px;color:var(--mut);padding:0 10px 12px 63px}
 @media(min-width:861px){.tabs{display:inline-flex;gap:4px;padding:4px;margin:0 0 22px;border-radius:99px;background:var(--card)}.tabs button{padding:8px 16px;border-radius:99px;font-size:14px;font-weight:600;color:var(--mut)}.tabs button:hover{color:var(--fg)}.tabs button[aria-pressed=true]{background:var(--card2);color:var(--fg)}}
 @media(max-width:860px){.after{padding-left:10px}}
+.intro .step{font-size:14px;color:var(--mut);margin-bottom:6px}.intro p:not(.step){margin:10px 0 22px;line-height:1.5}.intro .link{display:block;margin:12px auto 0}
 </style>
 </head>
 <body>
@@ -415,6 +416,17 @@ async function loadCrypto(){
  if(!Array.isArray(j))throw Error('binance');
  for(const x of j)if(+x.lastPrice>0)Q['C:'+x.symbol.slice(0,-3)]={p:+x.lastPrice,prev:+x.openPrice,t:Date.now(),open:true};
 }
+// Krypto live: Binance schickt jede Sekunde die neuen Kurse, ganz ohne Abruf
+let WS=null,wsT=0,wsRetry;
+function liveCrypto(){
+ if(WS||locked||document.hidden)return;
+ const ws=WS=new WebSocket('wss://data-stream.binance.vision/stream?streams='+Object.keys(CRYPTO).map(c=>c.toLowerCase()+'eur@miniTicker').join('/'));
+ ws.onmessage=e=>{const x=JSON.parse(e.data).data;if(+x?.c>0){Q['C:'+x.s.slice(0,-3)]={p:+x.c,prev:+x.o,t:Date.now(),open:true};wsT=Date.now();net='';dirty=true}};
+ ws.onclose=()=>{if(WS===ws)WS=null;clearTimeout(wsRetry);wsRetry=setTimeout(liveCrypto,5e3)};
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){const w=WS;WS=null;w?.close()}else liveCrypto()});
+// Jede Sekunde nachziehen, was sich geändert hat
+let dirty=false;setInterval(()=>{if(dirty&&!locked&&!document.hidden){dirty=false;soft()}},1e3);
 let KP={t:0,r:{}},krChain=Promise.resolve();
 function kraken(path){ // höchstens rund 2 Abrufe pro Sekunde
  const job=krChain.then(async()=>{const j=await getJSON('https://api.kraken.com/0/public/'+path+'&asset_class=tokenized_asset');if(!j?.result||!Object.keys(j.result).length)throw Error('kraken');return j.result});
@@ -456,7 +468,7 @@ const stockSyms=()=>{const s=new Set([...Object.keys(book().pos),...openOrders()
 // Offene Börse: so oft, dass 800 Abrufe am Tag reichen. Geschlossen: alle 30 Minuten.
 const NYT=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}),usHours=(t=Date.now())=>{const p=Object.fromEntries(NYT.formatToParts(new Date(t)).map(x=>[x.type,x.value])),m=p.hour*60+ +p.minute;return!/S/.test(p.weekday[0])&&m>=570&&m<960};
 function dueStocks(){const a=stockSyms(),T=a.filter(s=>src(s)==='T'),every=Math.max(60e3,T.length*50e3),old=(s,ms)=>!Q[s]||Date.now()-Q[s].t>ms;
- return[...(L.key?T.filter(s=>old(s,Q[s]?.open||usHours()?every:18e5)).slice(0,8):[]),...a.filter(s=>src(s)==='K'&&old(s,Q[s]?.open?28e3:6e5))]}
+ return[...(L.key?T.filter(s=>old(s,Q[s]?.open||usHours()?every:18e5)).slice(0,8):[]),...a.filter(s=>src(s)==='K'&&old(s,Q[s]?.open?9e3:6e5))]}
 const fresh=s=>{const q=Q[s];return q&&Date.now()-q.t<(s[0]==='C'?6e4:q.src==='K'?(q.open?18e4:12e5):q.open?12e5:27e5)};
 
 // Kursverläufe als [[Zeit, Euro], …]. D = Tagesschlusskurse
@@ -604,7 +616,7 @@ async function runPlans(){
 async function tick(){
  if(working||locked)return;working=true;
  try{
-  const jobs=[loadCrypto().then(()=>{net=''},()=>{net='Keine Verbindung zu den Krypto-Kursen'})],due=dueStocks();
+  liveCrypto();const jobs=[Date.now()-wsT<15e3?Promise.resolve():loadCrypto().then(()=>{net=''},()=>{net='Keine Verbindung zu den Krypto-Kursen'})],due=dueStocks();
   if(due.length)jobs.push(loadStocks(due).catch(()=>{}));
   if(V.view==='search'||V.view==='news')jobs.push(loadMarket().catch(()=>{}));
   await Promise.race([Promise.all(jobs),sleep(9000)]);
@@ -1046,7 +1058,7 @@ document.addEventListener('click',async e=>{
   case'noadopt':store('pd-gefragt-'+UID,1);dlg.close();break;
   case'back':if(history.state?.n>0)history.back();else go('home');break;
   case'cover':{const w=b.parentNode,on=w.classList.toggle('use');b.firstChild.textContent=on?'Fertig':'Chart bedienen';break}
-  case'close':dlg.close();break;case'settings':settingsForm();break;case'alarm':if(await want())alarmForm();break;case'want':if(await want()){V.chart='simple';render()}break;case'plan':planForm();break;
+  case'close':dlg.close();break;case'inext':intro(+d.n);break;case'igo':dlg.close();go('search');break;case'settings':settingsForm();break;case'alarm':if(await want())alarmForm();break;case'want':if(await want()){V.chart='simple';render()}break;case'plan':planForm();break;
   case'mode':V.mode=V.mode==='total'?'day':'total';$('#aside').innerHTML=positions();refocus('[data-act=mode]');break;
   case'unit':{const c=calc();O.unit=O.unit==='eur'?'qty':'eur';O.val=c.qty>0?(O.unit==='eur'?c.sum.toFixed(2):String(c.qty)).replace('.',','):'';showOrder('#o-val');break}
   case'watch':{const y=V.sym,on=!DB.watch[y]?.on;if(on&&!await want())break;keep(y);put('watch',y,{sym:y,on});save();$('#info').innerHTML=info();refocus('[data-act=watch]');break}
@@ -1102,13 +1114,22 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||!SES)retur
 const jump=/^(?:([A-Z]+):)?([A-Z.]{1,8})$/.exec(new URLSearchParams(location.search).get('tvwidgetsymbol')||'');
 if(location.search)history.replaceState(null,'',location.pathname+location.hash);
 let started=false;
+// ---------- Einführung beim ersten Start ----------
+const INTRO=[
+ ['Das ist Spielgeld',()=>`Du startest mit ${cash(DB.settings.start)}. Die Kurse sind echt, das Geld nicht. Verlieren kannst du hier nichts, außer Spielgeld.`],
+ ['Kauf deinen ersten Wert',()=>'Such dir eine Aktie, einen ETF oder eine Kryptowährung aus und kauf sie wie bei einer echten Bank. Gebühren und Kursspanne laufen realistisch mit.'],
+ ['Lern aus jedem Trade',()=>'Schreib zu jedem Kauf, warum du ihn machst. In der Aktivität siehst du später bei jedem Verkauf, wie es danach weiterging.']];
+function intro(i=0){
+ store('pd-intro-'+UID,1);const[h,t]=INTRO[i],last=i===INTRO.length-1;
+ openDlg(`<div class="f intro"><p class="step">${i+1} von ${INTRO.length}</p><h2>${h}</h2><p>${esc(t())}</p><button type="button" class="cta" data-act="${last?'igo':'inext'}" data-n="${i+1}">${last?'Ersten Wert suchen':'Weiter'}</button><button type="button" class="link" data-act="close">${last?'Später':'Überspringen'}</button></div>`,'Einführung');
+}
 function start(){
  if(started)return location.reload();started=true;locked=false;gateNow='';$('#gate').innerHTML='';document.documentElement.classList.remove('locked');
  if(jump){const y='S:'+jump[2];if(['NASDAQ','NYSE','AMEX'].includes(jump[1]))found[y]={ex:jump[1]};V.view='search';loadMarket().catch(()=>{}).then(()=>{if(V.view==='search')go('detail',y)})}
  // Reste der alten Passwort-Version entfernen, darunter der GitHub-Schlüssel
  localStorage.removeItem('pd-zugang');if(load('pd-gefragt-'+UID))localStorage.removeItem('solo-local');
  history.scrollRestoration='manual';history.replaceState({pd:1,n:0,view:V.view,sym:null,y:0},'');cur=history.state;
- store(KDB,DB);render();
+ store(KDB,DB);render();if(!trades().length&&!load('pd-intro-'+UID))intro();
  // Erst abgleichen, dann Orders und Sparpläne ausführen
  sync().finally(()=>{tick();setInterval(tick,1e4);if(!locked)adopt()});
 }
