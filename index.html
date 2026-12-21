@@ -265,23 +265,30 @@ html:has(dialog[open]){overflow:hidden}
 .acc{padding:14px 0;border-bottom:1px solid var(--line)}.acc b{display:block;font-weight:600;overflow-wrap:anywhere}.acc small{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
 .acc .acts{margin:10px 0 0!important;padding:0!important}
 [data-act=settings]{position:relative}.ask [data-act=settings]::after{content:"";position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--down)}
+/* Obere Leiste: Status als Punkt am Logo, Reiter der Aktivität auch am PC */
+.brand .dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--mut);opacity:.45;margin-left:4px}
+.brand .dot.on{background:var(--up);opacity:1}
+.look{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:16px}
+.seg{display:flex;gap:2px;padding:3px;border-radius:99px;background:var(--card2)}
+.seg button{padding:7px 12px;border-radius:99px;font-size:14px;font-weight:600;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--fg)}
+.after{font-size:14px;color:var(--mut);padding:0 10px 12px 63px}
+@media(min-width:861px){.tabs{display:inline-flex;gap:4px;padding:4px;margin:0 0 22px;border-radius:99px;background:var(--card)}.tabs button{padding:8px 16px;border-radius:99px;font-size:14px;font-weight:600;color:var(--mut)}.tabs button:hover{color:var(--fg)}.tabs button[aria-pressed=true]{background:var(--card2);color:var(--fg)}}
+@media(max-width:860px){.after{padding-left:10px}}
 </style>
 </head>
 <body>
 <div id="gate"></div>
 <header>
-  <div class="brand"><svg viewBox="0 0 20 26" fill="currentColor" aria-hidden="true"><path d="M0 0h6v26H0zM9 0h2.5a8.5 8.5 0 0 1 0 17H9z"/></svg><span>Paper Depot</span></div>
+  <div class="brand"><svg viewBox="0 0 20 26" fill="currentColor" aria-hidden="true"><path d="M0 0h6v26H0zM9 0h2.5a8.5 8.5 0 0 1 0 17H9z"/></svg><span>Paper Depot</span><i class="dot" id="dot" role="img" aria-label="Kurse werden geladen"></i></div>
   <span class="demo" id="status" role="status"></span>
   <nav aria-label="Hauptmenü">
     <button data-go="home"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/></svg>Portfolio</button>
     <button data-go="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Suche</button>
     <button data-go="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/></svg>News</button>
-    <button class="sub" data-go="plans"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/></svg>Sparpläne</button>
     <button data-go="activity"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Aktivität</button>
-    <button class="sub" data-go="stats"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Auswertung</button>
   </nav>
-  <div class="tools"><button class="icon" id="theme" aria-label="Hell oder dunkel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M15 6v12M18 8v8"/></svg></button>
-  <button class="icon" data-act="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+  <div class="tools"><button class="icon" data-act="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
 </header>
 <div id="app"><main id="main"></main><aside id="aside"></aside></div>
 <footer><a href="https://elbstream.com" target="_blank" rel="noopener">Logos provided by Elbstream</a></footer>
@@ -342,7 +349,7 @@ const UID=SES?.user.id||'',KDB='pd-db-'+UID,KLOC='pd-lokal-'+UID,KSEEN='pd-seen-
 let PROF=UID?load(KPROF,null):null,locked=true;
 
 let DB=load(KDB);if(!valid(DB))DB=blank();
-const L={key:'',theme:'dark',...load(KLOC,{})}; // nur dieses Gerät, wird nie abgeglichen
+const L={key:'',theme:'auto',...load(KLOC,{})}; // nur dieses Gerät, wird nie abgeglichen
 const Q=load('solo-quotes',{});
 function save(){if(locked)return;const s=load(KDB);if(valid(s))DB=merge(DB,s);store(KDB,DB);syncSoon()}
 const put=(col,id,data)=>{DB[col][id]={...DB[col][id],...data,upd:Date.now()}};
@@ -365,7 +372,10 @@ const price=s=>Q[s]?.p;
 const val=p=>p.qty*(price(p.sym)??p.cost/p.qty);
 const equity=(b=book())=>Object.values(b.pos).reduce((s,p)=>s+val(p),b.cash);
 const openOrders=()=>Object.values(DB.orders).filter(o=>o.status==='open').sort((a,b)=>b.t-a.t);
-const paint=()=>{document.documentElement.dataset.theme=L.theme;$("meta[name=theme-color]").content=L.theme==="dark"?"#000000":"#ffffff"};
+const DARKQ=matchMedia('(prefers-color-scheme: dark)'),TH=()=>L.theme==='auto'?(DARKQ.matches?'dark':'light'):L.theme; // auto folgt dem Gerät
+const paint=()=>{document.documentElement.dataset.theme=TH();$("meta[name=theme-color]").content=TH()==="dark"?"#000000":"#ffffff"};
+function retheme(){paint();if($('#tvf'))$('#tvf').outerHTML=tvFrame(V.sym);if($('#usf'))$('#usf').src=usURL();if($('#nwf'))$('#nwf').src=newsURL()}
+DARKQ.addEventListener('change',()=>{if(L.theme==='auto')retheme()});
 const shut=s=>s[0]==='S'&&!!Q[s]&&!Q[s].open; // Börse zu: Sofort-Orders werden vorgemerkt
 const fee=()=>DB.settings.costs?1:0,spread=()=>DB.settings.costs?.0005:0;
 const ask=s=>price(s)*(1+spread()),bid=s=>price(s)*(1-spread());
@@ -763,7 +773,7 @@ const tabs=()=>`<div class="tabs" role="group" aria-label="Bereich">${[['activit
 let pts=null,chartNo=0;
 // TradingView läuft in einem eigenen Rahmen und kommt weder an Depot noch Schlüssel heran
 function tvURL(sym){
- const a=asset(sym),dark=L.theme==='dark',id=sym[0]==='C'?`BINANCE:${a.code}EUR`:(a.ex?a.ex+':':'')+a.code;
+ const a=asset(sym),dark=TH()==='dark',id=sym[0]==='C'?`BINANCE:${a.code}EUR`:(a.ex?a.ex+':':'')+a.code;
  if(V.iv)return'https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=de_DE#'+encodeURIComponent(JSON.stringify({autosize:true,width:'100%',height:'100%',symbol:id,interval:V.iv,timezone:'Europe/Berlin',theme:dark?'dark':'light',style:'1',backgroundColor:dark?'#000000':'#ffffff',gridColor:dark?'rgba(255,255,255,0.05)':'rgba(12,13,14,0.06)',hide_top_toolbar:true,hide_side_toolbar:true,hide_legend:false,hide_volume:true,allow_symbol_change:false,save_image:false,withdateranges:false}));
  return'https://www.tradingview-widget.com/embed-widget/symbol-overview/?locale=de_DE#'+encodeURIComponent(JSON.stringify({symbols:[[id+'|1D']],chartOnly:false,width:'100%',height:'100%',autosize:true,colorTheme:dark?'dark':'light',isTransparent:false,backgroundColor:dark?'#000000':'#ffffff',gridLineColor:'rgba(0,0,0,0)',chartType:'line',lineWidth:2,color:'#1fc76a',showVolume:false,showMA:false,hideDateRanges:false,hideMarketStatus:phone.matches,hideSymbolLogo:phone.matches,headerFontSize:phone.matches?'small':'medium',scalePosition:'no',scaleMode:'Normal',dateRanges:['1d|1','1w|15','1m|30','12m|1D','all|1M']}));
 }
@@ -819,7 +829,7 @@ function positions(){
  ${w.length?`<section><h2>Watchlist</h2><div class="list">${w.map(w=>{const q=Q[w.sym];return row(asset(w.sym),asset(w.sym).code,money(q?.p),q?.prev?q.p/q.prev-1:null)}).join('')}</div></section>`:''}`;
 }
 let searchT;
-const newsURL=()=>'https://www.tradingview-widget.com/embed-widget/timeline/?locale=en#'+encodeURIComponent(JSON.stringify({feedMode:'all_symbols',displayMode:'regular',colorTheme:L.theme,isTransparent:true,width:'100%',height:'100%'})); // die deutsche Fassung liefert bei TradingView nur einen Fehler
+const newsURL=()=>'https://www.tradingview-widget.com/embed-widget/timeline/?locale=en#'+encodeURIComponent(JSON.stringify({feedMode:'all_symbols',displayMode:'regular',colorTheme:TH(),isTransparent:true,width:'100%',height:'100%'})); // die deutsche Fassung liefert bei TradingView nur einen Fehler
 const newsView=()=>`<h1>News</h1><iframe id="nwf" title="Börsen-News von TradingView" src="${esc(newsURL())}"></iframe><p class="note">Top-Storys von TradingView, auf Englisch. News zu einer einzelnen Aktie findest du auf ihrer Seite.</p>`;
 // Eigene Werte zuerst, dann die meistgehandelten Aktien
 function newsSide(){
@@ -838,7 +848,7 @@ function movers(){
  const o=V.mv==='top'?l.sort((a,b)=>b.x.vol-a.x.vol):V.mv==='up'?l.filter(a=>a.c>0).sort((a,b)=>b.c-a.c):l.filter(a=>a.c<0).sort((a,b)=>a.c-b.c);
  return o.slice(0,5).map(({s,x})=>row(asset(s),s.slice(2),money(x.p),x.p/x.prev-1)).join('')||`<p class="empty" style="padding-left:10px">${MK.t?'Gerade gibt es hier zu wenig Handel für eine Rangliste.':'Kurse werden geladen …'}</p>`;
 }
-const usURL=()=>'https://www.tradingview-widget.com/embed-widget/hotlists/?locale=de_DE#'+encodeURIComponent(JSON.stringify({colorTheme:L.theme,dateRange:'1D',exchange:'US',showChart:false,isTransparent:true,showSymbolLogo:false,largeChartUrl:location.origin+location.pathname,width:'100%',height:'100%'}));
+const usURL=()=>'https://www.tradingview-widget.com/embed-widget/hotlists/?locale=de_DE#'+encodeURIComponent(JSON.stringify({colorTheme:TH(),dateRange:'1D',exchange:'US',showChart:false,isTransparent:true,showSymbolLogo:false,largeChartUrl:location.origin+location.pathname,width:'100%',height:'100%'}));
 const mvBody=()=>V.mv==='us'?`<iframe id="usf" title="Top Mover der US-Börsen von TradingView" src="${esc(usURL())}"></iframe><p class="note">Kurse in Dollar von TradingView. Antippen öffnet den Wert hier in der App.</p>`:`<div class="list" id="mvl">${movers()}</div><p class="note">Nur Aktien bei Kraken mit mindestens 10 Trades in 24 Stunden. Prozent seit heute Nacht, nicht seit Börsenschluss.</p>`;
 const mvBlock=()=>`<section id="mv" ${showMv()?'':'hidden'}><h2>Top Mover</h2><div class="small" role="group" aria-label="Rangliste">${MV.map(([k,n])=>`<button data-mv="${k}" aria-pressed="${k===V.mv}">${n}</button>`).join('')}</div><div id="mvb">${mvBody()}</div></section>`;
 function results(){
@@ -909,7 +919,7 @@ const closeRow='<button type="button" class="link" data-act="close">Schließen</
 const planForm=p=>openDlg(`<form class="f" data-f="plan" data-id="${esc(p?.id||'')}" data-s="${esc(p?.sym||V.sym)}"><h2>Sparplan für ${esc(asset(p?.sym||V.sym).name)}</h2><label>Betrag in Euro<input class="in" name="amount" inputmode="decimal" autocomplete="off" value="${p?num(p.amount):'50'}"></label><label>Rhythmus<select class="in" name="every"><option value="month">Jeden Monat</option><option value="week" ${p?.every==='week'?'selected':''}>Jede Woche</option></select></label><label>Nächste Ausführung<input class="in" type="date" name="next" min="${isoDay()}" value="${p?p.next:isoDay()}"></label><p class="note">Ohne Gebühr. War die App zu, holt sie verpasste Käufe zum Schlusskurs des jeweiligen Tages nach.</p><p class="err" role="alert"></p><button class="cta">Sparplan speichern</button>${closeRow}</form>`,'Sparplan');
 const alarmForm=()=>openDlg(`<form class="f" data-f="alarm"><h2>Kursalarm für ${esc(asset(V.sym).name)}</h2><p class="note">Aktueller Kurs: ${money(price(V.sym))}</p><label>Melden bei (€)<input class="in" name="price" inputmode="decimal" autocomplete="off"></label><p class="note">Der Alarm kommt, solange die App offen ist. War sie zu, siehst du ihn beim nächsten Öffnen.</p><p class="err" role="alert"></p><button class="cta">Alarm stellen</button>${closeRow}</form>`,'Kursalarm');
 const tradeForm=t=>openDlg(`<form class="f" data-f="trade" data-id="${esc(t.id)}"><h2>${esc(asset(t.sym).name)}</h2><p class="note">${t.side==='buy'?'Kauf':'Verkauf'}${KIND[t.kind]?' · '+KIND[t.kind]:''}${t.late?' · nachgeholt':''} · ${new Date(t.t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}<br>${num(t.qty)} × ${money(t.price)}, Gebühr ${cash(t.fee)}</p><label>Warum dieser Trade?<textarea class="in" name="note" maxlength="1000">${esc(t.note)}</textarea></label><label>Was habe ich daraus gelernt?<textarea class="in" name="lesson" maxlength="1000">${esc(t.lesson)}</textarea></label><button class="cta">Speichern</button>${closeRow}</form>`,'Trade');
-const settingsForm=()=>openDlg(`<form class="f" data-f="settings"><h2>Einstellungen</h2><div class="look"><span>Hell oder dunkel</span><button type="button" class="pill" data-act="theme">Wechseln</button></div>
+const settingsForm=()=>openDlg(`<form class="f" data-f="settings"><h2>Einstellungen</h2><div class="look"><span>Darstellung</span><div class="seg" role="group" aria-label="Darstellung">${[['auto','Wie das Gerät'],['light','Hell'],['dark','Dunkel']].map(([v,n])=>`<button type="button" data-act="theme" data-v="${v}" aria-pressed="${L.theme===v}">${n}</button>`).join('')}</div></div>
  <label class="check"><input type="checkbox" name="costs" ${DB.settings.costs?'checked':''}>Realistische Kosten (1 € je Order und Kursspanne)</label>
  <label>Twelve-Data-Schlüssel für Aktien (optional)<input class="in" type="password" name="key" autocomplete="off" value="${esc(L.key)}"></label>
  <p class="note">Mit Schlüssel bekommst du echte Börsenkurse. Ohne Schlüssel kommen sie von Kraken, dort gibt es rund 180 Aktien und ETFs. Gespeicherte Werte behalten ihre Quelle.</p><details><summary>Wo bekomme ich den Schlüssel?</summary><ol><li>Auf <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">twelvedata.com</a> kostenlos registrieren (Tarif Basic).</li><li>Den API-Key kopieren und hier einfügen.</li></ol></details>
@@ -920,13 +930,25 @@ const settingsForm=()=>openDlg(`<form class="f" data-f="settings"><h2>Einstellun
 
 function status(){
  const live=Q['C:BTC']&&Date.now()-Q['C:BTC'].t<4e4,m=net||tdErr||(syncState&&syncState!=='ok'?syncState:'');
- $('#status').classList.toggle('bad',!!m||!live);$('#status').textContent=m||(live?'Live':'Kurse werden geladen …')+(syncState==='ok'?' · Abgeglichen':'');
+ const ok=live&&!m,d=$('#dot'),t=ok?'Kurse live'+(syncState==='ok'?', Depot abgeglichen':''):'Kurse nicht aktuell';d.classList.toggle('on',ok);d.setAttribute('aria-label',t);d.title=t;
+ $('#status').classList.toggle('bad',!!m);$('#status').textContent=m||(live?'':'Kurse werden geladen …'); // Text nur, wenn etwas nicht stimmt
+}
+// ---------- Nachher-Check: wie ging es nach einem Verkauf weiter? ----------
+const sells=()=>trades().filter(t=>t.side==='sell');
+function after(t){const p=price(t.sym);if(!(p>0)||!(t.price>0))return null;return{ch:p/t.price-1,diff:t.qty*(p-t.price)}} // ohne Gebühren
+const afterLine=t=>{const a=after(t);if(!a)return'';const k=`<span class="${cls(a.ch)}">${arr(a.ch)}${pct(a.ch)}</span>`;
+ return`<p class="after">${Math.abs(a.ch)<.01?'Seitdem kaum verändert':`Seitdem ${k} · ${cash(Math.abs(a.diff))} ${a.ch>0?'entgangen':'gespart'}`}</p>`};
+let afterT=0;
+async function loadAfter(){ // verkaufte Werte werden sonst nicht mehr abgefragt, hier höchstens alle 30 Minuten
+ if(Date.now()-afterT<18e5)return;afterT=Date.now();
+ const old=x=>!Q[x]||Date.now()-Q[x].t>18e5,l=[...new Set(sells().map(t=>t.sym))].filter(x=>x[0]==='S'&&old(x)&&(src(x)==='K'||L.key));
+ if(!l.length)return;await loadStocks(l).catch(()=>{});if(V.view==='activity'||V.view==='stats')render();
 }
 function activity(){
  const oo=openOrders(),ts=trades().reverse(),cl=Object.fromEntries(book().closed.map(c=>[c.t.id,c]));let last='';
  return`${tabs()}<h1>Aktivität</h1>${oo.length?`<h2 class="day">Offene Orders</h2><div class="list">${oo.map(orderRow).join('')}</div>`:''}${ts.map(t=>{
   const d=new Date(t.t),mo=d.toLocaleString('de-DE',{month:'long',year:'numeric'}),h=mo!==last?`<h2 class="day">${mo}</h2>`:'',a=asset(t.sym),c=cl[t.id];last=mo;
-  return`${h}<div class="list"><button class="row" data-tr="${esc(t.id)}">${logo(a)}<span class="n"><b>${esc(a.name)}</b><small>${d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})} · ${t.side==='buy'?'Kauf':'Verkauf'}${KIND[t.kind]?' · '+KIND[t.kind]:''}${t.late?' · nachgeholt':''}</small></span><span class="r"><b>${t.side==='buy'?'−':'+'}${cash(t.qty*t.price+(t.side==='buy'?t.fee:-t.fee))}</b>${c?`<small class="${cls(c.pnl)}">${arr(c.pnl)}${cash(Math.abs(c.pnl))}</small>`:`<small>${t.note||t.lesson?'Notiz':'Notiz hinzufügen'}</small>`}</span></button>${t.note||t.lesson?`<p class="quote">${esc([t.note,t.lesson&&'Gelernt: '+t.lesson].filter(Boolean).join('\n'))}</p>`:''}</div>`}).join('')||(oo.length?'':'<p class="empty">Noch keine Trades. Deine Käufe und Verkäufe erscheinen hier, und du kannst zu jedem eine Notiz schreiben.</p>')}`;
+  return`${h}<div class="list"><button class="row" data-tr="${esc(t.id)}">${logo(a)}<span class="n"><b>${esc(a.name)}</b><small>${d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})} · ${t.side==='buy'?'Kauf':'Verkauf'}${KIND[t.kind]?' · '+KIND[t.kind]:''}${t.late?' · nachgeholt':''}</small></span><span class="r"><b>${t.side==='buy'?'−':'+'}${cash(t.qty*t.price+(t.side==='buy'?t.fee:-t.fee))}</b>${c?`<small class="${cls(c.pnl)}">${arr(c.pnl)}${cash(Math.abs(c.pnl))}</small>`:`<small>${t.note||t.lesson?'Notiz':'Notiz hinzufügen'}</small>`}</span></button>${t.side==='sell'?afterLine(t):''}${t.note||t.lesson?`<p class="quote">${esc([t.note,t.lesson&&'Gelernt: '+t.lesson].filter(Boolean).join('\n'))}</p>`:''}</div>`}).join('')||(oo.length?'':'<p class="empty">Noch keine Trades. Deine Käufe und Verkäufe erscheinen hier, und du kannst zu jedem eine Notiz schreiben.</p>')}`;
 }
 function plansView(){
  const l=activePlans(),sum=l.filter(p=>p.on).reduce((s,p)=>s+p.amount*(p.every==='week'?52/12:1),0);
@@ -934,9 +956,11 @@ function plansView(){
 }
 async function statsView(){
  const b=book(),e=equity(b),c=b.closed,win=c.filter(x=>x.pnl>0),best=[...c].sort((x,y)=>y.pnl-x.pnl),real=c.reduce((s,x)=>s+x.pnl,0),open=Object.values(b.pos).reduce((s,p)=>s+val(p)-p.cost,0),tot=e-DB.settings.start;
+ const sv=sells().map(after).filter(Boolean),early=sv.filter(a=>a.ch>=.01).length,good=sv.filter(a=>a.ch<=-.01).length,held=sv.reduce((s,a)=>s+a.diff,0);
  const one=x=>x?`${esc(asset(x.t.sym).name)} ${signed(x.pnl)}`:'–',al=[...Object.values(b.pos).map(p=>[asset(p.sym).name,val(p)]),['Cash',b.cash]].sort((x,y)=>y[1]-x[1]);
  $('#main').innerHTML=`${tabs()}<h1 class="title">Auswertung</h1><div class="big">${tot<0?'−':'+'}${cash(Math.abs(tot))}</div><div class="delta"><span class="${cls(tot)}">${arr(tot)}${pct(tot/DB.settings.start)}</span> <span class="mut">seit Start mit ${cash(DB.settings.start)}</span></div>
  <section><h2>Deine Trades</h2><dl>${kv('Trefferquote',c.length?`${pct(win.length/c.length)} (${win.length} von ${c.length})`:'–')+kv('Trades insgesamt',trades().length)+kv('Realisierter Gewinn',signed(real))+kv('Offener Gewinn',signed(open))+kv('Bester Verkauf',one(best[0]))+kv('Schlechtester Verkauf',one(best.length>1?best.at(-1):null))+kv('Gezahlte Gebühren',cash(b.fees))+kv('Größter Rückgang','<span id="dd">…</span>')}</dl><p class="note">Die Trefferquote zählt Verkäufe mit Gewinn nach Gebühren. Der größte Rückgang ist der tiefste Fall vom vorherigen Höchststand deines Depots.</p></section>
+ <section><h2>Nach dem Verkauf</h2><dl>${kv('Zu früh verkauft',sv.length?`${early} von ${sv.length}`:'–')+kv('Gut verkauft',sv.length?`${good} von ${sv.length}`:'–')+kv('Halten statt verkaufen',sv.length?signed(held):'–')}</dl><p class="note">Vergleicht jeden Verkaufskurs mit dem Kurs heute, ohne Gebühren. Zu früh heißt: seitdem um mehr als 1 % gestiegen, gut verkauft: um mehr als 1 % gefallen.</p></section>
  <section><h2>Aufteilung</h2>${al.map(([n,v])=>`<div class="alloc"><span>${esc(n)}</span><i style="width:${Math.max(0,v/e*100)}%"></i><span>${pct(v/e)}</span></div>`).join('')}</section>`;
  const no=++chartNo,p=await portfolio('MAX');let hi=0,dd=0;for(const[,v]of p){hi=Math.max(hi,v);dd=Math.max(dd,1-v/hi)}
  if(no===chartNo&&$('#dd'))$('#dd').textContent=pct(dd);
@@ -953,6 +977,7 @@ function render(){
  if(V.view==='plans')m.innerHTML=plansView();
  if(V.view==='news')m.innerHTML=newsView();
  if(V.view==='stats')statsView();
+ if(V.view==='activity'||V.view==='stats')loadAfter();
 }
 // Ändert nur, was wirklich anders ist. So bleiben Bilder, Scrollposition und Antippen ungestört
 function morph(a,b){
@@ -1010,7 +1035,7 @@ document.addEventListener('click',async e=>{
  else if(d.pp){const p=DB.plans[d.pp];let next=p.next;while(!p.on&&next<isoDay())next=nextDate(next,p);put('plans',p.id,{on:!p.on,next});save();render()}
  else if(d.pd){if(confirm('Diesen Sparplan löschen? Bisherige Käufe bleiben im Depot.')){put('plans',d.pd,{gone:true,on:false});save();render()}}
  else if(d.delalarm){put('watch',V.sym,{alerts:DB.watch[V.sym].alerts.filter(a=>a.id!==d.delalarm)});save();$('#info').innerHTML=info()}
- else if(b.id==='theme'||d.act==='theme'){L.theme=L.theme==='dark'?'light':'dark';store(KLOC,L);paint();if($('#tvf'))$('#tvf').outerHTML=tvFrame(V.sym);if($('#usf'))$('#usf').src=usURL();if($('#nwf'))$('#nwf').src=newsURL()}
+ else if(d.act==='theme'){L.theme=d.v||(TH()==='dark'?'light':'dark');store(KLOC,L);document.querySelectorAll('[data-act=theme][data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===L.theme));retheme()}
  else switch(d.act){
   case'retry':retry2();break;case'accounts':accounts();break;
   case'password':openDlg(`<form class="f" data-f="password"><h2>Passwort ändern</h2><input type="email" autocomplete="username" value="${esc(SES?.user.email)}" hidden>${field('Neues Passwort, mindestens 8 Zeichen','pw','password','new-password','minlength="8" maxlength="72"')}<p class="err" role="alert"></p><button class="cta">Speichern</button>${closeRow}</form>`,'Passwort ändern');break;
