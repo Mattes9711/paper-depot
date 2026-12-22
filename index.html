@@ -33,6 +33,7 @@ nav svg,.icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .icon{width:42px;height:42px;border-radius:50%;display:grid;place-items:center}
 #theme{margin-right:-10px}
 .icon:hover{background:var(--card)}
+#botbtn{color:#d97757}#botbtn[hidden]{display:none}@media(max-width:860px){#botbtn{display:none}}
 #app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:64px;max-width:1120px;margin:auto;padding:20px 32px 60px}
 .title{font-size:17px;font-weight:600;letter-spacing:0}
 .big{font-size:44px;font-weight:650;letter-spacing:-.035em;line-height:1.15}
@@ -289,7 +290,7 @@ html:has(dialog[open]){overflow:hidden}
     <button data-go="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/></svg>News</button>
     <button data-go="activity"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Aktivität</button>
   </nav>
-  <div class="tools"><button class="icon" data-act="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+  <div class="tools"><a class="icon" id="botbtn" href="tradingbot://start" hidden title="Trading-Bot öffnen" aria-label="Trading-Bot starten und Dashboard öffnen"><svg viewBox="0 0 24 24"><path d="M12 3v4M2.5 12.5v3M21.5 12.5v3"/><rect x="5" y="7" width="14" height="13" rx="4"/><path d="M9.5 12v1.5M14.5 12v1.5M9.5 16.8h5"/></svg></a><button class="icon" data-act="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
 </header>
 <div id="app"><main id="main"></main><aside id="aside"></aside></div>
 <footer><a href="https://elbstream.com" target="_blank" rel="noopener">Logos provided by Elbstream</a></footer>
@@ -1113,6 +1114,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||!SES)retur
 // Rücksprung aus der TradingView-Liste: ?tvwidgetsymbol=NASDAQ:NVDA
 const jump=/^(?:([A-Z]+):)?([A-Z.]{1,8})$/.exec(new URLSearchParams(location.search).get('tvwidgetsymbol')||'');
 if(location.search)history.replaceState(null,'',location.pathname+location.hash);
+// Bot-Button: startet das Dashboard auf dem eigenen PC. Nur sichtbar, wo er einmal mit #bot freigeschaltet wurde (#bot-aus blendet ihn aus).
+function botBtn(){try{const h=location.hash;if(h==='#bot'||h==='#bot-aus'){h==='#bot'?localStorage.setItem('bot-button','1'):localStorage.removeItem('bot-button');history.replaceState(history.state,'',location.pathname)}$('#botbtn').hidden=!localStorage.getItem('bot-button')}catch{}}
+botBtn();addEventListener('hashchange',botBtn);
+$('#botbtn').addEventListener('click',()=>toast('Dashboard wird gestartet …'));
 let started=false;
 // ---------- Einführung beim ersten Start ----------
 const INTRO=[
