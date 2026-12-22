@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Paper Depot</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: 'unsafe-inline'; img-src 'self' data: https://api.elbstream.com; frame-src https://www.tradingview-widget.com; connect-src wss://data-stream.binance.vision https://data-api.binance.vision https://api.kraken.com https://api.twelvedata.com https://api.frankfurter.dev https://xysdjtxlhkoolprxonmp.supabase.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: 'unsafe-inline'; img-src 'self' data: https://api.elbstream.com; frame-src https://www.tradingview-widget.com; connect-src wss://data-stream.binance.vision https://data-api.binance.vision https://api.kraken.com https://api.twelvedata.com https://api.frankfurter.dev https://xysdjtxlhkoolprxonmp.supabase.co http://127.0.0.1:8502">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
@@ -33,7 +33,7 @@ nav svg,.icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .icon{width:42px;height:42px;border-radius:50%;display:grid;place-items:center}
 #theme{margin-right:-10px}
 .icon:hover{background:var(--card)}
-#botbtn{color:#d97757}#botbtn[hidden]{display:none}@media(max-width:860px){#botbtn{display:none}}
+#botbtn{color:var(--mut)}#botbtn.on{color:#d97757}#botbtn.wait{opacity:.5}#botbtn[hidden]{display:none}@media(max-width:860px){#botbtn{display:none}}
 #app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:64px;max-width:1120px;margin:auto;padding:20px 32px 60px}
 .title{font-size:17px;font-weight:600;letter-spacing:0}
 .big{font-size:44px;font-weight:650;letter-spacing:-.035em;line-height:1.15}
@@ -290,7 +290,7 @@ html:has(dialog[open]){overflow:hidden}
     <button data-go="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/></svg>News</button>
     <button data-go="activity"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Aktivität</button>
   </nav>
-  <div class="tools"><a class="icon" id="botbtn" href="tradingbot://start" hidden title="Trading-Bot öffnen" aria-label="Trading-Bot starten und Dashboard öffnen"><svg viewBox="0 0 24 24"><path d="M12 3v4M2.5 12.5v3M21.5 12.5v3"/><rect x="5" y="7" width="14" height="13" rx="4"/><path d="M9.5 12v1.5M14.5 12v1.5M9.5 16.8h5"/></svg></a><button class="icon" data-act="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+  <div class="tools"><a class="icon" id="botbtn" href="tradingbot://start" hidden title="Dashboard ist aus: anschalten" aria-label="Dashboard ist aus: anschalten"><svg viewBox="0 0 24 24"><path d="M12 3v4M2.5 12.5v3M21.5 12.5v3"/><rect x="5" y="7" width="14" height="13" rx="4"/><path d="M9.5 12v1.5M14.5 12v1.5M9.5 16.8h5"/></svg></a><button class="icon" data-act="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
 </header>
 <div id="app"><main id="main"></main><aside id="aside"></aside></div>
 <footer><a href="https://elbstream.com" target="_blank" rel="noopener">Logos provided by Elbstream</a></footer>
@@ -1117,7 +1117,21 @@ if(location.search)history.replaceState(null,'',location.pathname+location.hash)
 // Bot-Button: startet das Dashboard auf dem eigenen PC. Nur sichtbar, wo er einmal mit #bot freigeschaltet wurde (#bot-aus blendet ihn aus).
 function botBtn(){try{const h=location.hash;if(h==='#bot'||h==='#bot-aus'){h==='#bot'?localStorage.setItem('bot-button','1'):localStorage.removeItem('bot-button');history.replaceState(history.state,'',location.pathname)}$('#botbtn').hidden=!localStorage.getItem('bot-button')}catch{}}
 botBtn();addEventListener('hashchange',botBtn);
-$('#botbtn').addEventListener('click',()=>toast('Dashboard wird gestartet …'));
+// Orange = Dashboard läuft, grau = aus. Der Klick schaltet um; dashboard_starten.pyw prüft selbst, was gerade gilt.
+let botOn=false,botWait=0,botBusy=false;
+async function botCheck(){
+ const b=$('#botbtn');if(b.hidden||document.hidden||botBusy)return;
+ botBusy=true;let on=false;try{await fetch('http://127.0.0.1:8502/ping',{mode:'no-cors',cache:'no-store'});on=true}catch{}botBusy=false;
+ if(on!==botOn||Date.now()>botWait)botWait=0;
+ botOn=on;b.classList.toggle('on',on);b.classList.toggle('wait',!!botWait);
+ b.title=on?'Dashboard läuft: ausschalten':'Dashboard ist aus: anschalten';b.setAttribute('aria-label',b.title);
+}
+$('#botbtn').addEventListener('click',e=>{
+ if(botWait)return e.preventDefault(); // Umschalten läuft noch
+ botWait=Date.now()+20000;$('#botbtn').classList.add('wait');toast(botOn?'Dashboard wird ausgeschaltet …':'Dashboard wird gestartet …');
+});
+botCheck();addEventListener('hashchange',botCheck);addEventListener('focus',botCheck);document.addEventListener('visibilitychange',botCheck);
+setInterval(()=>{if(botWait)botCheck()},1000);setInterval(botCheck,10000);
 let started=false;
 // ---------- Einführung beim ersten Start ----------
 const INTRO=[
